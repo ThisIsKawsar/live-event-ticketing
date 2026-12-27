@@ -107,7 +107,7 @@ The diagram shows the main tables. `IdempotencyRecord`, `WebhookEvent` and `Proc
 
 ## Hours spent
 
-**TODO: add the actual hours.**
+**8 hours**
 
 ## Documents
 

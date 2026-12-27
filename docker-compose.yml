@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ticketing
+      POSTGRES_USER: ticketing
+      POSTGRES_PASSWORD: ticketing
+    ports:
+      - "5432:5432"
+    volumes:
+      - ticketing_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketing"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  setup:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py seed_ticketing"
+    environment: &app_env
+      DATABASE_URL: postgresql://ticketing:ticketing@db:5432/ticketing
+      DJANGO_SECRET_KEY: local-development-secret-key-at-least-32-characters
+      PAYMENT_WEBHOOK_SECRET: local-development-payment-secret-at-least-32-characters
+      HOLD_CREATE_RATE_LIMIT: "20"
+      HOLD_CREATE_RATE_WINDOW_SECONDS: "60"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    environment: *app_env
+    ports:
+      - "8000:8000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  tickets:
+    build: .
+    command: python manage.py process_outbox --watch
+    environment: *app_env
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+volumes:
+  ticketing_pgdata:
